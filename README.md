@@ -48,17 +48,37 @@ bash scripts/run_train.sh
 bash scripts/run_eval.sh
 ```
 
-### 6. 启动 Demo
+### 6. 自一致性评估
+
+```bash
+bash scripts/run_eval_self_consistency.sh
+```
+
+### 7. 启动 Demo
 
 ```bash
 python demo/app.py --model_path outputs/text2sql-qlora/final
 ```
 
+## 训练配置
+
+- 推荐使用 V4 配置：`configs/train_config_v4.yaml`
+- V4 关键参数：LoRA rank=32、alpha=64、dropout=0.14、7 个 target modules
+- 相关说明详见 `configs/README.md`
+
+## 自一致性支持
+
+- 推理支持多候选生成与投票合并
+- 稳定性增强通过 `src/inference.py` 中的 `predict_with_self_consistency()` 实现
+- 真实数据库评估入口见 `src/execution_eval_self_consistency.py`
+
 ## 项目结构
 
 ```
 ├── configs/
-│   └── train_config.yaml        # 训练超参数配置
+│   ├── README.md                # 配置说明与版本演进
+│   ├── train_config.yaml        # 训练超参数配置
+│   └── train_config_v4.yaml     # V4 基线配置
 ├── data/
 │   └── download.sh              # 数据集下载脚本
 ├── src/
@@ -66,14 +86,26 @@ python demo/app.py --model_path outputs/text2sql-qlora/final
 │   ├── data_augment.py          # 数据增强
 │   ├── train.py                 # QLoRA 训练
 │   ├── evaluate.py              # 模型评估
+│   ├── execution_eval.py        # 真实 DB 执行评估
+│   ├── execution_eval_self_consistency.py  # 自一致性评估
 │   ├── inference.py             # 推理脚本
+│   ├── model_utils.py           # 共享模型加载与生成逻辑
 │   ├── merge_lora.py            # LoRA 权重合并
+│   ├── quick_eval.py            # 快速评估
+│   ├── run_quick_eval.py        # 修复后评估入口
 │   └── utils.py                 # 工具函数
 ├── scripts/
 │   ├── run_train.sh             # 训练启动脚本
 │   ├── run_eval.sh              # 评估启动脚本
-│   └── run_inference.sh         # 推理示例
+│   ├── run_eval_self_consistency.sh  # 自一致性评估脚本
+│   ├── run_inference.sh         # 推理示例
+│   └── run_quick_eval.sh        # 快速评估示例
 ├── demo/
 │   └── app.py                   # Gradio Web Demo
-└── requirements.txt
+├── outputs/
+│   ├── PROJECT_OPTIMIZATION_REPORT.md  # 项目优化报告
+│   └── ...
+├── CHANGELOG.md                 # 版本更新记录
+├── requirements.txt             # Python 依赖
+└── README.md                    # 项目说明
 ```

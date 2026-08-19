@@ -1,0 +1,40 @@
+model:
+  name: D:/text2sql-finetune/pretrained_models/Qwen2.5-Coder-7B-Instruct
+  quantization: 4bit
+  max_seq_length: 2048
+
+lora:
+  rank: 32
+  alpha: 64
+  dropout: 0.14
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - up_proj
+    - down_proj
+    - gate_proj
+
+training:
+  num_epochs: 1
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 5.0e-5
+  warmup_ratio: 0.15
+  weight_decay: 0.1
+  lr_scheduler_type: cosine
+  gradient_checkpointing: true
+  logging_steps: 10
+  save_steps: 50
+  eval_steps: 50
+  save_total_limit: 10
+  bf16: true
+  output_dir: D:/text2sql-finetune/outputs/text2sql-qlora-v4
+  report_to: none
+  early_stopping_patience: 5
+
+data:
+  train_file: D:/text2sql-finetune/data/train_augmented.jsonl
+  eval_file: D:/text2sql-finetune/data/eval.jsonl
+  max_samples: null

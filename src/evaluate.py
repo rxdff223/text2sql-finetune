@@ -35,7 +35,7 @@ def load_model(model_path: str, base_model: str = None):
             quantization_config=bnb_config,
             device_map="auto",
             trust_remote_code=True,
-            torch_dtype=torch.bfloat16,
+            dtype=torch.bfloat16,
         )
         model = PeftModel.from_pretrained(model, model_path)
     else:
@@ -44,7 +44,7 @@ def load_model(model_path: str, base_model: str = None):
             quantization_config=bnb_config,
             device_map="auto",
             trust_remote_code=True,
-            torch_dtype=torch.bfloat16,
+            dtype=torch.bfloat16,
         )
 
     tokenizer = AutoTokenizer.from_pretrained(

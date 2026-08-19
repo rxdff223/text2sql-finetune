@@ -14,6 +14,11 @@ import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
+try:
+    from .utils import normalize_sql_for_execution
+except ImportError:  # pragma: no cover
+    from utils import normalize_sql_for_execution
+
 
 def load_model(model_path: str, base_model: str = None):
     """加载模型"""
@@ -30,7 +35,7 @@ def load_model(model_path: str, base_model: str = None):
             quantization_config=bnb_config,
             device_map="auto",
             trust_remote_code=True,
-            torch_dtype=torch.bfloat16,
+            dtype=torch.bfloat16,
         )
         model = PeftModel.from_pretrained(model, model_path)
         tokenizer = AutoTokenizer.from_pretrained(base_model, trust_remote_code=True)
@@ -40,7 +45,7 @@ def load_model(model_path: str, base_model: str = None):
             quantization_config=bnb_config,
             device_map="auto",
             trust_remote_code=True,
-            torch_dtype=torch.bfloat16,
+            dtype=torch.bfloat16,
         )
         tokenizer = AutoTokenizer.from_pretrained(model_path, trust_remote_code=True)
 
@@ -79,6 +84,50 @@ def predict(model, tokenizer, question: str, schema: str, lang: str = "auto") ->
 
     generated = outputs[0][inputs["input_ids"].shape[1]:]
     return tokenizer.decode(generated, skip_special_tokens=True).strip()
+
+
+def predict_with_self_consistency(model, tokenizer, question: str, schema: str, lang: str = "auto", n_samples: int = 5, temperature: float = 0.7, top_p: float = 0.9) -> str:
+    """Run multiple candidate generations and vote by normalized SQL."""
+    if lang == "auto":
+        lang = "zh" if any("一" <= c <= "鿿" for c in question) else "en"
+
+    if lang == "zh":
+        system = "你是一个SQL专家。根据给定的数据库表结构，将用户的自然语言问题转换为正确的SQL查询。只输出SQL，不要解释。"
+    else:
+        system = ("You are a SQL expert. Given the database schema, convert the natural "
+                  "language question into a correct SQL query. Output only SQL, no explanation.")
+
+    user_content = f"### Database Schema:\n{schema}\n\n### Question:\n{question}"
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user_content},
+    ]
+
+    candidates = []
+    for _ in range(max(1, n_samples)):
+        text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        inputs = tokenizer(text, return_tensors="pt").to(model.device)
+        with torch.no_grad():
+            outputs = model.generate(
+                **inputs,
+                max_new_tokens=512,
+                do_sample=True,
+                temperature=temperature,
+                top_p=top_p,
+                pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id,
+            )
+        generated = outputs[0][inputs["input_ids"].shape[1]:]
+        sql = tokenizer.decode(generated, skip_special_tokens=True).strip()
+        candidates.append(normalize_sql_for_execution(sql))
+
+    counts = {}
+    for candidate in candidates:
+        if not candidate:
+            continue
+        counts[candidate] = counts.get(candidate, 0) + 1
+    if not counts:
+        return ""
+    return max(counts.items(), key=lambda item: (item[1], len(item[0])))[0]
 
 
 def main():
