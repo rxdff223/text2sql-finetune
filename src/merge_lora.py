@@ -25,7 +25,7 @@ def main():
     print(f"Loading base model: {args.base_model}")
     model = AutoModelForCausalLM.from_pretrained(
         args.base_model,
-        torch_dtype=torch.bfloat16,
+        dtype=torch.bfloat16,
         device_map="cpu",
         trust_remote_code=True,
     )
